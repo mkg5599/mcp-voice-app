@@ -7,11 +7,12 @@ the backend's MCP tools through Gemini function calling.
 |-------|--------------|
 | `/` | Chat UI: text or voice input, tool-call chips, product results |
 | `/about` | "How it works" page |
-| `POST /api/chat` | Runs the agent loop and streams NDJSON events |
+| `POST /api/chat` | Runs the agent and streams NDJSON events |
 | `POST /api/transcribe` | Speech-to-text with Gemini audio understanding |
 | `GET /api/products` | Proxies the backend catalog for the browse panel |
 
-Key files: `src/lib/agent.ts` (agent loop), `src/lib/mcpClient.ts` (MCP client and schema conversion),
+Key files: `src/lib/agent.ts` (one chat message), `src/lib/agentGraph.ts` (LangGraph graph), `src/lib/agentSteps.ts`
+(model and tool calls), `src/lib/mcpClient.ts` (MCP client and schema conversion),
 `src/lib/chatTypes.ts` (stream events), `src/lib/useChat.ts` (stream reader),
 `src/components/ShoppingAgent.tsx` (UI).
 
@@ -35,4 +36,4 @@ npm run build
 ```
 
 See the [root README](../README.md) for architecture and deployment, and [docs/agent.md](../docs/agent.md)
-for the agent loop and stream format.
+for the agent and stream format.

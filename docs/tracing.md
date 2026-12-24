@@ -3,7 +3,7 @@
 A trace is a timeline of one answer: every model call and tool call, with how long it took, how many tokens it
 used and whether it failed. Traces go to [Langfuse](https://langfuse.com) through OpenTelemetry.
 
-Code: `frontend/src/lib/tracing.ts`, called from `frontend/src/lib/agent.ts`.
+Code: `frontend/src/lib/tracing.ts`, called from `agent.ts` and `agentSteps.ts` in the same folder.
 
 ## Turn it on
 

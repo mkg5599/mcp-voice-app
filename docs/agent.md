@@ -1,11 +1,12 @@
 # Chat agent and streaming protocol
 
 The chat runs entirely on the Next.js server. The browser posts the conversation to `/api/chat`; the route
-runs an agent loop that talks to Gemini and to the MCP server, and streams what happens back as
+runs an agent that talks to Gemini and to the MCP server, and streams what happens back as
 newline-delimited JSON (NDJSON).
 
-Code: `frontend/src/app/api/chat/route.ts`, `frontend/src/lib/agent.ts`, `frontend/src/lib/mcpClient.ts`,
-`frontend/src/lib/chatTypes.ts`, and on the client `frontend/src/lib/useChat.ts`.
+Code: `frontend/src/app/api/chat/route.ts`, `frontend/src/lib/agent.ts` (one chat message from start to
+finish), `agentGraph.ts` (which step comes next), `agentSteps.ts` (the model call and the tool call),
+`mcpClient.ts` and `chatTypes.ts` in the same folder, and on the client `frontend/src/lib/useChat.ts`.
 
 ## Request
 
@@ -28,7 +29,22 @@ History is text only. The client sends user messages and completed assistant rep
 tool calls and results from earlier turns aren't replayed. If a follow-up needs data, the model calls the
 tools again.
 
-## The agent loop (`runAgent`)
+## The agent (`runAgent`)
+
+Steps 4 to 8 are a [LangGraph](https://docs.langchain.com/oss/javascript/langgraph/overview) graph with two nodes:
+
+```mermaid
+flowchart LR
+    S([START]) --> G[ask_gemini]
+    G -- "asked for tools" --> T[run_tools]
+    T --> G
+    G -- "empty reply, once" --> G
+    G -- "answered, or empty twice" --> E([END])
+```
+
+Its state holds the conversation, the requested tools, the number of model calls, the number of empty
+replies and the answer. The nodes call Gemini and the MCP server through their own libraries, and send
+events to the browser through LangGraph's `writer`.
 
 1. **Connect.** Open an MCP client (`@modelcontextprotocol/sdk`, `StreamableHTTPClientTransport`) to
    `${BACKEND_INTERNAL_URL}/mcp`. One connection per chat request, closed when the request ends.
@@ -47,8 +63,9 @@ tools again.
    in order. The agent emits `tool_call` before and `tool_result` after each call. The payload sent back to
    the model is the tool's `structuredContent` (or `{ error }` for a failed call), added as a
    `functionResponse` part.
-7. **Repeat** from step 4 until the model replies without calling a tool. The loop runs at most
-   `AGENT_MAX_STEPS` model calls (default 5). On the last allowed step the mode switches to `NONE`, so the
+7. **Repeat** from step 4 until the model replies without calling a tool. The agent makes at most
+   `AGENT_MAX_STEPS` model calls (default 5). LangGraph's own `recursionLimit` is set higher, because reaching
+   it throws an error instead of giving an answer. On the last allowed step the mode switches to `NONE`, so the
    model has to answer with what it already has.
 8. **Never end blank.** If a model call returns neither text nor a tool call (mostly on the last step), the
    agent logs `empty_model_turn` with Gemini's finish reason and makes one extra call that asks for the
