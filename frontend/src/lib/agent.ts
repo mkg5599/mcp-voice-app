@@ -4,6 +4,7 @@ import {
   FunctionCallingConfigMode,
   ThinkingLevel,
   type Content,
+  type FinishReason,
   type FunctionCall,
   type Part,
 } from "@google/genai";
@@ -27,10 +28,17 @@ How to answer:
 - Keep replies short (2-6 sentences or a brief list) and use Markdown sparingly. Prices are in USD.
 - Replies may be read aloud, so avoid tables and long lists.`;
 
+/** Added to the conversation when the model stops without saying anything. */
+const ANSWER_NOW = "Reply to the shopper now, in plain text, using only the results above. If nothing matches, say so.";
+
 /**
  * Agent loop: the model streams text and/or requests tool calls; tools run on the
  * MCP server; results go back to the model until it answers in plain text (or
  * the step cap is reached). Every step is emitted as an event for the UI.
+ *
+ * The model sometimes ends a turn with neither text nor tool calls, mostly on the last
+ * step, where tools are off. It then gets one extra call that asks for the answer; if
+ * that is empty too, the turn ends with an `empty_answer` error instead of a blank reply.
  */
 export async function runAgent(
   history: ChatTurn[],
@@ -49,9 +57,10 @@ export async function runAgent(
     }));
 
     let steps = 0;
-    for (let step = 0; step < config.maxAgentSteps; step++) {
+    let retrying = false;
+    for (let step = 0; step < config.maxAgentSteps || retrying; step++) {
       steps = step + 1;
-      const finalStep = step === config.maxAgentSteps - 1;
+      const finalStep = retrying || step === config.maxAgentSteps - 1;
       const stream = await gemini().models.generateContentStream({
         model: config.chatModel,
         contents,
@@ -72,15 +81,39 @@ export async function runAgent(
       // tool use works on models that require them.
       const modelParts: Part[] = [];
       const calls: FunctionCall[] = [];
+      let answered = false;
+      let finishReason: FinishReason | undefined;
       for await (const chunk of stream) {
-        for (const part of chunk.candidates?.[0]?.content?.parts ?? []) {
+        const candidate = chunk.candidates?.[0];
+        finishReason = candidate?.finishReason ?? finishReason;
+        for (const part of candidate?.content?.parts ?? []) {
           modelParts.push(part);
-          if (part.functionCall) calls.push(part.functionCall);
-          else if (part.text && !part.thought) emit({ type: "text", delta: part.text });
+          // With tools off, a requested call can't run; treat it as no answer.
+          if (part.functionCall) {
+            if (!finalStep) calls.push(part.functionCall);
+          } else if (part.text && !part.thought) {
+            answered ||= part.text.trim() !== "";
+            emit({ type: "text", delta: part.text });
+          }
         }
       }
+      if (calls.length === 0) {
+        if (answered) break;
+        console.warn(JSON.stringify({ evt: "empty_model_turn", step: steps, finish_reason: finishReason, retrying }));
+        if (retrying) {
+          emit({
+            type: "error",
+            code: "empty_answer",
+            message: "I couldn't put an answer together this time. Any products I found are still shown. Please try again.",
+          });
+          return;
+        }
+        retrying = true;
+        // Drop the empty turn and add the request to the last user turn, so roles keep alternating.
+        contents.at(-1)?.parts?.push({ text: ANSWER_NOW });
+        continue;
+      }
       contents.push({ role: "model", parts: modelParts });
-      if (calls.length === 0) break;
 
       const responses: Part[] = [];
       for (const [i, call] of calls.entries()) {

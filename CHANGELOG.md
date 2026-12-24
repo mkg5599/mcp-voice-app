@@ -11,6 +11,11 @@
 
 - The catalog grew from 15 to 200 products. The original 15 are unchanged.
 
+### Fixed
+
+- The chat could end with a blank reply when Gemini returned no text, usually after using every step. The agent
+  now asks once more, and shows a clear message if there's still no answer.
+
 ## 2.0.0 — 2026-11-18
 
 A rebuild around the official MCP SDKs, a multi-step agent, and a single AI provider (Gemini).

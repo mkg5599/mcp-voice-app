@@ -58,15 +58,17 @@ async function ask(c) {
 
   const events = body.trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
   const failed = events.find((e) => e.type === "error");
-  if (failed) throw new Error(failed.code);
+  // The agent's own "I have no answer" is a wrong answer, not a question that couldn't run.
+  const gaveUp = failed?.code === "empty_answer";
+  if (failed && !gaveUp) throw new Error(failed.code);
   const done = events.find((e) => e.type === "done");
-  if (!done) throw new Error("the stream ended before the answer was finished");
+  if (!done && !gaveUp) throw new Error("the stream ended before the answer was finished");
   return {
-    answer: events.filter((e) => e.type === "text").map((e) => e.delta).join(""),
+    answer: gaveUp ? "" : events.filter((e) => e.type === "text").map((e) => e.delta).join(""),
     tools: events.filter((e) => e.type === "tool_call").map((e) => ({ name: e.name, args: e.args })),
-    model: done.model,
-    latency_ms: done.latency_ms,
-    steps: done.steps,
+    model: done?.model,
+    latency_ms: done?.latency_ms,
+    steps: done?.steps,
   };
 }
 
