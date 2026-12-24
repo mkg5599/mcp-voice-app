@@ -21,7 +21,8 @@ GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 GEMINI_API_BASE = os.getenv("GEMINI_API_BASE", "https://generativelanguage.googleapis.com/v1beta")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "gemini-embedding-001")
 EMBEDDING_DIMENSIONS = int(os.getenv("EMBEDDING_DIMENSIONS", "768"))
-EMBEDDING_TIMEOUT_S = float(os.getenv("EMBEDDING_TIMEOUT_S", "30"))
+# Short, so a slow embedding falls back to keyword search before the agent gives up on the tool (10 s).
+EMBEDDING_TIMEOUT_S = float(os.getenv("EMBEDDING_TIMEOUT_S", "4"))
 # Cost guards for the public endpoints: new query embeddings per hour per process (0 = unlimited)
 # and how many recent query embeddings to cache.
 EMBEDDING_QUERY_BUDGET_PER_HOUR = int(os.getenv("EMBEDDING_QUERY_BUDGET_PER_HOUR", "600"))

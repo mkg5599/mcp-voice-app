@@ -8,9 +8,13 @@
   answer, with a pass rate at the end. CI checks the grader and the question list.
 - Tracing with Langfuse (OpenTelemetry): every chat message records its model calls and tool calls, with times, tokens
   and errors. Off unless Langfuse keys are set. Shoppers' messages are left out unless `TRACE_MESSAGES=true`.
+- Time limits and retries: 10 s per tool call, 20 s without data from Gemini and 50 s for the whole answer
+  (`TOOL_TIMEOUT_MS`, `MODEL_TIMEOUT_MS`, `TURN_TIMEOUT_MS`). A failed tool or Gemini call is tried once more.
+- `npm test` in `frontend/`: breaks Gemini and the MCP server on purpose and checks what the shopper gets. CI runs it.
 
 ### Changed
 
+- `EMBEDDING_TIMEOUT_S` defaults to 4 (was 30), so a slow embedding falls back to keyword search in time.
 - The agent is now a LangGraph graph (`src/lib/agentGraph.ts`) instead of a hand-written loop. Answers, settings and
   the stream format stay the same.
 - The catalog grew from 15 to 200 products. The original 15 are unchanged.
@@ -20,6 +24,7 @@
 
 - The chat could end with a blank reply when Gemini returned no text, usually after using every step. The agent
   now asks once more, and shows a clear message if there's still no answer.
+- A lost connection to Gemini was reported as "Couldn't reach the product catalog server".
 
 ## 2.0.0 — 2026-11-18
 

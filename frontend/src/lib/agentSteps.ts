@@ -1,6 +1,7 @@
 import "server-only";
 
 import {
+  ApiError,
   FunctionCallingConfigMode,
   ThinkingLevel,
   type Content,
@@ -11,10 +12,12 @@ import {
   type Part,
 } from "@google/genai";
 import type { LangfuseAgent } from "@langfuse/tracing";
+import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 import type { ChatEvent } from "./chatTypes";
 import { config } from "./config";
+import { canRetryTool, ModelError } from "./errors";
 import { gemini } from "./gemini";
-import { toolResultPayload, type connectMcp } from "./mcpClient";
+import { toolResultPayload, type openCatalog } from "./mcpClient";
 import { content, tokenUsage } from "./tracing";
 import type { Product } from "../types/product";
 
@@ -27,6 +30,7 @@ How to work:
 - Prefer semantic_product_search for descriptive requests; add its filters (max_price, colors, city, tags) when the shopper states them.
 - Use search_products for pure attribute filters, list_products for "show everything", and get_product for one item's details (sizes, materials).
 - You may call several tools, e.g. search, then get_product for the top matches before comparing.
+- If a tool returns an error, tell the shopper you couldn't check that part of the catalog. Don't treat it as "nothing matches".
 - If nothing matches, say so and suggest the closest alternatives the tools returned.
 
 How to answer:
@@ -35,10 +39,10 @@ How to answer:
 - Replies may be read aloud, so avoid tables and long lists.`;
 
 /** Added to the conversation when the model stops without saying anything. */
-export const ANSWER_NOW = "Reply to the shopper now, in plain text, using only the results above. If nothing matches, say so.";
+export const ANSWER_NOW = "Reply to the shopper now, in plain text, using only the results above. If nothing matches, or a tool failed, say so.";
 
 export type Emit = (e: ChatEvent) => void;
-export type Mcp = Awaited<ReturnType<typeof connectMcp>>;
+export type Mcp = Awaited<ReturnType<typeof openCatalog>>["mcp"];
 
 /** What every step of one chat message needs, besides the conversation itself. */
 export interface TurnContext {
@@ -56,7 +60,10 @@ export interface ModelTurn {
   finishReason?: FinishReason;
 }
 
-/** One model call: streams its text to the shopper and collects the tools it asks for. */
+/**
+ * One model call: streams its text to the shopper and collects the tools it asks for.
+ * It fails if Gemini goes silent for too long; the graph decides whether to try again.
+ */
 export async function callModel(
   { functionDeclarations, signal, trace }: TurnContext,
   { contents, allowTools, step }: { contents: Content[]; allowTools: boolean; step: number },
@@ -74,6 +81,7 @@ export async function callModel(
   );
   const turn: ModelTurn = { parts: [], calls: [], text: "" };
   let usage: GenerateContentResponseUsageMetadata | undefined;
+  const silence = silenceLimit(config.timeouts.model);
   try {
     const stream = await gemini().models.generateContentStream({
       model: config.chatModel,
@@ -87,12 +95,13 @@ export async function callModel(
           },
         },
         ...(config.thinkingLevel ? { thinkingConfig: { thinkingLevel: config.thinkingLevel as ThinkingLevel } } : {}),
-        abortSignal: signal,
+        abortSignal: AbortSignal.any([signal, silence.signal]),
       },
     });
 
     let started = false;
     for await (const chunk of stream) {
+      silence.reset();
       if (!started) {
         started = true;
         // The alias ("gemini-flash-latest") has no price of its own; the resolved version does.
@@ -121,39 +130,86 @@ export async function callModel(
       metadata: { finish_reason: turn.finishReason, tools_requested: turn.calls.map((c) => c.name) },
     });
     return turn;
-  } catch (err) {
+  } catch (cause) {
+    const err = signal.aborted ? cause : modelError(cause, { textSent: turn.text !== "", silent: silence.signal.aborted });
     span.update({ level: signal.aborted ? "WARNING" : "ERROR", statusMessage: errorText(err) });
     throw err;
   } finally {
+    silence.stop();
     span.update({ usageDetails: tokenUsage(usage) }).end();
   }
 }
 
-/** One tool call on the MCP server. A failure goes back to the model as an error result, so it can adapt. */
+/** Aborts its signal when `reset` hasn't been called for `ms`. */
+function silenceLimit(ms: number) {
+  const controller = new AbortController();
+  const start = () => setTimeout(() => controller.abort(), ms);
+  let timer = start();
+  return {
+    signal: controller.signal,
+    reset: () => {
+      clearTimeout(timer);
+      timer = start();
+    },
+    stop: () => clearTimeout(timer),
+  };
+}
+
+function modelError(cause: unknown, { textSent, silent }: { textSent: boolean; silent: boolean }): unknown {
+  if (textSent) return new ModelError("cut_off", cause);
+  if (silent) return new ModelError("timeout", cause);
+  return cause instanceof ApiError ? cause : new ModelError("connection", cause);
+}
+
+/**
+ * The request to the MCP server, with a time limit per try and one retry. Not a LangGraph
+ * retry: once those run out they fail the whole graph, and here Gemini should still answer.
+ */
+async function callTool({ mcp, signal }: TurnContext, name: string, args: Record<string, unknown>) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const options = { signal, timeout: config.timeouts.tool };
+      return toolResultPayload(await mcp.callTool({ name, arguments: args }, undefined, options));
+    } catch (err) {
+      if (attempt === 2 || signal.aborted || !canRetryTool(err)) throw err;
+      console.warn(JSON.stringify({ evt: "tool_retry", name, detail: errorText(err) }));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+  }
+}
+
+export interface ToolTurn {
+  response: Part;
+  /** The catalog couldn't be reached, even on the second try. A tool that answers with an error did respond. */
+  unreachable: boolean;
+}
+
+/** One tool call. A failure goes back to the model as an error result, so it can tell the shopper. */
 export async function runTool(
-  { mcp, signal, trace }: TurnContext,
+  turnCtx: TurnContext,
   { call, id }: { call: FunctionCall; id: string },
   emit: Emit,
-): Promise<Part> {
+): Promise<ToolTurn> {
   const name = call.name ?? "unknown";
   const args = (call.args ?? {}) as Record<string, unknown>;
-  const span = trace.startObservation(name, { input: content(args) }, { asType: "tool" });
+  const span = turnCtx.trace.startObservation(name, { input: content(args) }, { asType: "tool" });
   emit({ type: "tool_call", id, name, args });
 
   let payload: Record<string, unknown>;
+  let unreachable = false;
   try {
-    const result = await mcp.callTool({ name, arguments: args }, undefined, { signal });
-    payload = toolResultPayload(result);
-    emit(toolResultEvent(id, name, payload));
+    payload = await callTool(turnCtx, name, args);
+    if (typeof payload.error === "string") span.update({ level: "ERROR", statusMessage: payload.error.slice(0, 500) });
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    payload = { error: message };
-    emit({ type: "tool_result", id, name, ok: false, error: message });
+    unreachable = true;
+    const timedOut = err instanceof McpError && err.code === ErrorCode.RequestTimeout;
+    payload = { error: timedOut ? "The catalog took too long to answer" : "The catalog couldn't be reached" };
+    span.update({ level: turnCtx.signal.aborted ? "WARNING" : "ERROR", statusMessage: errorText(err) });
+    if (!turnCtx.signal.aborted) console.error(JSON.stringify({ evt: "tool_failed", name, detail: errorText(err) }));
   }
-
-  if (typeof payload.error === "string") span.update({ level: "ERROR", statusMessage: payload.error.slice(0, 500) });
+  emit(toolResultEvent(id, name, payload));
   span.update({ output: content(payload), metadata: { method: payload.method, count: payload.count } }).end();
-  return { functionResponse: { id: call.id, name, response: payload } };
+  return { response: { functionResponse: { id: call.id, name, response: payload } }, unreachable };
 }
 
 export function errorText(err: unknown): string {

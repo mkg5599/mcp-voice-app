@@ -6,6 +6,7 @@ import { z } from "zod";
 import { ANSWER_NOW, callModel, runTool, type Emit, type TurnContext } from "./agentSteps";
 import type { ChatEvent } from "./chatTypes";
 import { config } from "./config";
+import { canRetryModel } from "./errors";
 
 /**
  * The agent as a LangGraph graph:
@@ -14,6 +15,10 @@ import { config } from "./config";
  *
  * `ask_gemini` goes to `run_tools` when Gemini asks for tools, back to itself once if the
  * reply was empty, and to END when there's an answer.
+ *
+ * A failed Gemini call is tried once more, unless its text already reached the shopper. A failed
+ * tool is tried once more inside `run_tools`; if the catalog stays unreachable, Gemini answers
+ * without it instead of asking again.
  */
 const State = new StateSchema({
   /** The conversation in Gemini's format. Each node adds to it. */
@@ -27,6 +32,8 @@ const State = new StateSchema({
   steps: z.number().default(0),
   /** Empty replies so far. The first gets one retry, with tools off. */
   emptyReplies: z.number().default(0),
+  /** A tool call failed even on its second try, so the next reply is the last one. */
+  catalogDown: z.boolean().default(false),
   answer: z.string().default(""),
 });
 
@@ -44,7 +51,7 @@ type Node = GraphNode<typeof State, z.infer<typeof Context>>;
 const askGemini: Node = async (state, { context, writer }) => {
   const step = state.steps + 1;
   const retrying = state.emptyReplies > 0;
-  const allowTools = !retrying && step < config.maxAgentSteps;
+  const allowTools = !retrying && !state.catalogDown && step < config.maxAgentSteps;
   const contents = retrying ? withAnswerRequest(state.contents) : state.contents;
   const reply = await callModel(context!.turn, { contents, allowTools, step }, writer as Emit);
 
@@ -62,11 +69,14 @@ const askGemini: Node = async (state, { context, writer }) => {
 
 const runTools: Node = async (state, { context, writer }) => {
   const responses: Part[] = [];
+  let catalogDown = false;
   for (const [i, call] of state.calls.entries()) {
     const id = call.id ?? `${state.steps - 1}-${i}-${call.name ?? "unknown"}`;
-    responses.push(await runTool(context!.turn, { call, id }, writer as Emit));
+    const { response, unreachable } = await runTool(context!.turn, { call, id }, writer as Emit);
+    responses.push(response);
+    catalogDown ||= unreachable;
   }
-  return { contents: [{ role: "user", parts: responses }], calls: [] };
+  return { contents: [{ role: "user", parts: responses }], calls: [], catalogDown };
 };
 
 /** The conversation with a request for an answer added to the last user turn, so roles keep alternating. */
@@ -76,7 +86,10 @@ function withAnswerRequest(contents: Content[]): Content[] {
 }
 
 const graph = new StateGraph(State, Context)
-  .addNode("ask_gemini", askGemini)
+  .addNode("ask_gemini", askGemini, {
+    // The only retry for Gemini: its own library retries nothing unless `retryOptions` is set.
+    retryPolicy: { maxAttempts: 2, initialInterval: 500, retryOn: canRetryModel },
+  })
   .addNode("run_tools", runTools)
   .addEdge(START, "ask_gemini")
   .addConditionalEdges(

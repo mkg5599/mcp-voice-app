@@ -159,6 +159,9 @@ Both packages ship a `.env.example` to copy.
 | `GEMINI_THINKING_LEVEL` | `low` | How much the chat model reasons first: `minimal`/`low`/`medium`/`high`; empty = model default |
 | `BACKEND_INTERNAL_URL` | `http://localhost:8000` | Backend base URL; the agent connects to `${BACKEND_INTERNAL_URL}/mcp` |
 | `AGENT_MAX_STEPS` | `5` | Maximum model calls per message |
+| `TOOL_TIMEOUT_MS` | `10000` | Time limit for one try of a tool call |
+| `MODEL_TIMEOUT_MS` | `20000` | How long Gemini may send nothing |
+| `TURN_TIMEOUT_MS` | `50000` | Time limit for the whole answer. Keep it below the hosting limit (60 s on `/api/chat`) |
 | `RATE_LIMIT_CHAT` | `20/600` | Chat messages per visitor IP per window (`max/seconds`; `0/1` disables) |
 | `RATE_LIMIT_CHAT_GLOBAL` | `300/3600` | Chat messages site-wide per server instance |
 | `RATE_LIMIT_TRANSCRIBE` | `15/600` | Voice transcriptions per visitor IP per window |
@@ -175,7 +178,7 @@ Both packages ship a `.env.example` to copy.
 | `GEMINI_API_KEY` | unset | Embeddings for semantic search. Without it, semantic search uses keyword matching |
 | `EMBEDDING_MODEL` | `gemini-embedding-001` | Embedding model |
 | `EMBEDDING_DIMENSIONS` | `768` | Output dimensionality |
-| `EMBEDDING_TIMEOUT_S` | `30` | HTTP timeout for embedding calls |
+| `EMBEDDING_TIMEOUT_S` | `4` | HTTP timeout for embedding calls. Keep it well below the frontend's `TOOL_TIMEOUT_MS` |
 | `EMBEDDING_QUERY_BUDGET_PER_HOUR` | `600` | New (paid) query embeddings per hour per process; over it, search uses keyword matching. `0` = unlimited |
 | `EMBEDDING_QUERY_CACHE_SIZE` | `512` | Recent query embeddings kept in memory (repeat searches are free) |
 | `GEMINI_API_BASE` | `https://generativelanguage.googleapis.com/v1beta` | Gemini REST base URL |
@@ -231,6 +234,7 @@ mypy .
 npm run lint
 npm run typecheck
 npm run build
+npm test                # breaks Gemini and the MCP server on purpose; needs the build
 
 # against a running backend (defaults to http://localhost:8000)
 BACKEND_URL=https://<your-backend>.vercel.app node scripts/test_mcp.js
@@ -248,7 +252,7 @@ The site is public and every chat turn spends Gemini credits, so:
 
 - `/api/chat` and `/api/transcribe` limit requests per visitor IP and site-wide (friendly 429 with `Retry-After`).
 - The backend caches query embeddings and caps new ones per hour, falling back to free keyword search over the cap.
-- Each chat turn is bounded: at most `AGENT_MAX_STEPS` model calls (plus one retry if the reply is empty), 30 history turns, 4,000 characters per message.
+- Each chat turn is bounded: at most `AGENT_MAX_STEPS` model calls (plus one retry if a reply is empty, and one for each call that fails), 50 seconds, 30 history turns, 4,000 characters per message.
 
 Limits are kept in memory per server instance (no extra services). That's enough to stop casual abuse; for strict
 global limits, back `frontend/src/lib/rateLimit.ts` with a shared store such as Upstash Redis. Also set a budget

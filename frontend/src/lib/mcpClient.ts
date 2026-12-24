@@ -2,6 +2,7 @@ import "server-only";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type { RequestOptions } from "@modelcontextprotocol/sdk/shared/protocol.js";
 import type { FunctionDeclaration } from "@google/genai";
 import { config } from "./config";
 
@@ -15,19 +16,29 @@ import { config } from "./config";
 type McpTool = Awaited<ReturnType<Client["listTools"]>>["tools"][number];
 export type McpCallResult = Awaited<ReturnType<Client["callTool"]>>;
 
-export async function connectMcp(): Promise<Client> {
-  const client = new Client({ name: "voice-shopping-agent", version: "2.0.0" });
-  const transport = new StreamableHTTPClientTransport(new URL(`${config.backendUrl}/mcp`));
-  await client.connect(transport);
-  return client;
+/** Connects and lists the tools. Tries twice, because nothing works without them. */
+export async function openCatalog(signal: AbortSignal): Promise<{ mcp: Client; tools: McpTool[] }> {
+  for (let attempt = 1; ; attempt++) {
+    const mcp = new Client({ name: "voice-shopping-agent", version: "2.0.0" });
+    const options = { signal, timeout: config.timeouts.tool };
+    try {
+      await mcp.connect(new StreamableHTTPClientTransport(new URL(`${config.backendUrl}/mcp`)), options);
+      return { mcp, tools: await listMcpTools(mcp, options) };
+    } catch (err) {
+      await mcp.close().catch(() => {});
+      if (attempt === 2 || signal.aborted) throw err;
+      console.warn(JSON.stringify({ evt: "mcp_connect_retry", detail: String(err).slice(0, 300) }));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+  }
 }
 
 const TOOLS_TTL_MS = 60_000;
 let toolCache: { tools: McpTool[]; at: number } | null = null;
 
-export async function listMcpTools(client: Client): Promise<McpTool[]> {
+async function listMcpTools(client: Client, options: RequestOptions): Promise<McpTool[]> {
   if (toolCache && Date.now() - toolCache.at < TOOLS_TTL_MS) return toolCache.tools;
-  const { tools } = await client.listTools();
+  const { tools } = await client.listTools(undefined, options);
   toolCache = { tools, at: Date.now() };
   return tools;
 }
