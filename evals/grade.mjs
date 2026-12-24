@@ -7,11 +7,12 @@
  *   any     at least one of these product ids is named
  *   only    with `all`: no other product is named
  *   within  at least one product is named, and every named product matches these filters
+ *   some    at least one named product matches these filters
  *   says    the answer matches this regular expression (case-insensitive)
  *   never   the answer doesn't match this regular expression
  *   prices  every $ amount is a real catalog price or one the shopper mentioned
  */
-export const CHECKS = ["all", "any", "only", "within", "says", "never", "prices"];
+export const CHECKS = ["all", "any", "only", "within", "some", "says", "never", "prices"];
 
 /** Same meaning as the backend's filters: ANY color, ANY tag, inclusive prices. */
 export function matches(product, filters) {
@@ -58,6 +59,9 @@ export function grade(c, rawAnswer, catalog) {
     const wrong = named.filter((p) => !matches(p, c.within)).map((p) => p.id);
     if (!named.length) problems.push("should name at least one product; named none");
     if (wrong.length) problems.push(`named products outside the request: ${wrong.join(", ")}`);
+  }
+  if (c.some && !named.some((p) => matches(p, c.some))) {
+    problems.push(`should name a product matching ${JSON.stringify(c.some)}; named ${shown}`);
   }
   if (c.says && !new RegExp(c.says, "i").test(answer)) problems.push(`answer doesn't match /${c.says}/`);
   if (c.never && new RegExp(c.never, "i").test(answer)) problems.push(`answer matches forbidden /${c.never}/`);

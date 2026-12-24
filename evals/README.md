@@ -1,6 +1,6 @@
 # Answer tests
 
-40 shopping questions that measure how often the agent answers correctly. An AI answer changes from run
+45 shopping questions that measure how often the agent answers correctly. An AI answer changes from run
 to run, so each question is asked several times and the result is a pass rate, not a single pass or fail.
 
 The tests go through `/api/chat`, the same address the browser uses, and grade only the text a shopper
@@ -20,11 +20,11 @@ would read. They keep working when the agent behind that address is rewritten.
 3. From the repository root:
 
    ```bash
-   node evals/run.mjs                      # all 40 questions, 3 times each
+   node evals/run.mjs                      # all 45 questions, 3 times each
    node evals/run.mjs portland false-      # only questions whose id contains one of these
    ```
 
-A full run sends 120 messages, and each message is usually two or more Gemini calls. Try a few questions
+A full run sends 135 messages, and each message is usually two or more Gemini calls. Try a few questions
 first if your key has a low quota.
 
 | Variable | Default | Purpose |
@@ -59,6 +59,7 @@ and one or more checks:
 | `any` | At least one listed product id is named |
 | `only` | With `all`: no other product is named |
 | `within` | At least one product is named and every named product matches the filters (`colors`, `tags`, `city`, `min_price`, `max_price`) |
+| `some` | At least one named product matches the filters |
 | `says` | The answer matches this regular expression |
 | `never` | The answer doesn't match this regular expression |
 | `prices` | Every dollar amount is a catalog price or one the shopper mentioned |

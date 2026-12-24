@@ -4,8 +4,12 @@
 
 ### Added
 
-- Answer tests (`evals/`): 40 questions asked through `/api/chat` several times each, graded on the text of the
+- Answer tests (`evals/`): 45 questions asked through `/api/chat` several times each, graded on the text of the
   answer, with a pass rate at the end. CI checks the grader and the question list.
+
+### Changed
+
+- The catalog grew from 15 to 200 products. The original 15 are unchanged.
 
 ## 2.0.0 — 2026-11-18
 
