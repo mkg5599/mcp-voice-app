@@ -52,7 +52,8 @@ const askGemini: Node = async (state, { context, writer }) => {
   const step = state.steps + 1;
   const retrying = state.emptyReplies > 0;
   const allowTools = !retrying && !state.catalogDown && step < config.maxAgentSteps;
-  const contents = retrying ? withAnswerRequest(state.contents) : state.contents;
+  // With the catalog down, Gemini tends to reply with nothing unless it is asked for an answer.
+  const contents = retrying || state.catalogDown ? withAnswerRequest(state.contents) : state.contents;
   const reply = await callModel(context!.turn, { contents, allowTools, step }, writer as Emit);
 
   const answer = reply.calls.length === 0 ? reply.text.trim() : "";

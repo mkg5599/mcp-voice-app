@@ -143,6 +143,7 @@ test("a tool that never answers is given up on, and Gemini answers without it", 
   assert.equal(toolCalls, 2);
   assert.deepEqual(results.map((r) => r.error), ["The catalog took too long to answer"]);
   assert.equal(toolMode(1), "NONE");
+  assert.match(geminiRequests[1].contents.at(-1).parts.at(-1).text, /^Reply to the shopper now/);
 });
 
 test("an error the tool itself reports isn't retried, and Gemini can use tools again", async () => {
