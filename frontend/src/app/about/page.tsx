@@ -20,7 +20,7 @@ const STEPS: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: Bot,
     title: "The agent plans",
-    body: "/api/chat runs an agent loop on the server. It connects to the MCP server, lists its tools, converts them to Gemini function declarations, and lets the model decide whether to call any (function calling mode AUTO).",
+    body: "/api/chat runs an agent on the server, built with LangGraph. It connects to the MCP server, lists its tools, converts them to Gemini function declarations, and lets the model decide whether to call any (function calling mode AUTO).",
   },
   {
     icon: Wrench,

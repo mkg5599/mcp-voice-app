@@ -11,6 +11,8 @@
 
 ### Changed
 
+- The agent is now a LangGraph graph (`src/lib/agentGraph.ts`) instead of a hand-written loop. Answers, settings and
+  the stream format stay the same.
 - The catalog grew from 15 to 200 products. The original 15 are unchanged.
 - The frontend needs Node.js 22 or later (was 20.9), which Langfuse's library requires.
 

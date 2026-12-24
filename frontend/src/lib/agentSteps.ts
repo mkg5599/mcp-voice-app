@@ -18,7 +18,7 @@ import { toolResultPayload, type connectMcp } from "./mcpClient";
 import { content, tokenUsage } from "./tracing";
 import type { Product } from "../types/product";
 
-/** The two things the agent does, ask Gemini and run a tool. What happens next is decided elsewhere. */
+/** The two things the agent does, ask Gemini and run a tool. agentGraph.ts decides what happens next. */
 
 const SYSTEM_PROMPT = `You are a friendly, concise shopping assistant for a small apparel and accessories store.
 

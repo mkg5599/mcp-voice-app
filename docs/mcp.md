@@ -105,7 +105,7 @@ This app's agent connects with `StreamableHTTPClientTransport` from `@modelconte
 3. Add its name to `TOOL_NAMES` (used by `/`, `/healthz` and the tests).
 4. Optionally add a REST route in `backend/routes/products.py`, a label in
    `frontend/src/components/ToolCallChip.tsx`, and a hint in the agent's system prompt
-   (`frontend/src/lib/agent.ts`).
+   (`frontend/src/lib/agentSteps.ts`).
 
 The agent discovers tools at runtime, so it can use a new tool without any other frontend change (after the
 60-second tool cache expires).

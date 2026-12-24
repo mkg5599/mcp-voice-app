@@ -3,7 +3,6 @@ import "server-only";
 import type { Content, FunctionCall, Part } from "@google/genai";
 import { END, ReducedValue, START, StateGraph, StateSchema, type GraphNode } from "@langchain/langgraph";
 import { z } from "zod";
-import type { TurnResult } from "./agent";
 import { ANSWER_NOW, callModel, runTool, type Emit, type TurnContext } from "./agentSteps";
 import type { ChatEvent } from "./chatTypes";
 import { config } from "./config";
@@ -30,6 +29,12 @@ const State = new StateSchema({
   emptyReplies: z.number().default(0),
   answer: z.string().default(""),
 });
+
+/** `answer` is empty if the model never gave one. */
+export interface TurnResult {
+  answer: string;
+  steps: number;
+}
 
 /** Per-message objects that aren't part of the conversation, so they stay out of the state. */
 const Context = z.object({ turn: z.custom<TurnContext>() });
@@ -58,7 +63,7 @@ const askGemini: Node = async (state, { context, writer }) => {
 const runTools: Node = async (state, { context, writer }) => {
   const responses: Part[] = [];
   for (const [i, call] of state.calls.entries()) {
-    const id = call.id ?? `${state.steps}-${i}-${call.name ?? "unknown"}`;
+    const id = call.id ?? `${state.steps - 1}-${i}-${call.name ?? "unknown"}`;
     responses.push(await runTool(context!.turn, { call, id }, writer as Emit));
   }
   return { contents: [{ role: "user", parts: responses }], calls: [] };

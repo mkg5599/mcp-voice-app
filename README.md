@@ -6,7 +6,7 @@ real **Model Context Protocol (MCP)** server.
 - **Backend** (`backend/`): a FastAPI app that hosts an MCP server built with the official MCP Python SDK,
   served over Streamable HTTP at `/mcp`, plus a REST API over the same catalog logic. Semantic search uses
   Gemini embeddings and an in-memory vector index.
-- **Frontend** (`frontend/`): a Next.js chat app. A server-side agent loop sends your message to Gemini,
+- **Frontend** (`frontend/`): a Next.js chat app. A server-side agent (LangGraph) sends your message to Gemini,
   runs the tools Gemini asks for on the MCP server (through the official MCP TypeScript SDK), and streams
   the answer and every tool call back to the browser.
 
@@ -26,7 +26,7 @@ flowchart LR
     subgraph FE["Next.js (frontend/)"]
         T["/api/transcribe"]
         C["/api/chat<br/>NDJSON stream"]
-        A["lib/agent.ts<br/>agent loop"]
+        A["lib/agent.ts<br/>LangGraph agent"]
         M["lib/mcpClient.ts<br/>MCP client"]
         P["/api/products"]
     end
@@ -61,7 +61,7 @@ What happens when you ask something:
 4. **Streaming.** Every text delta, tool call and tool result goes to the browser as one NDJSON line, so the
    UI shows tool-call chips (tool name, arguments, result count) and product cards while the reply streams in.
 
-Details: [docs/agent.md](docs/agent.md) (agent loop and stream protocol), [docs/mcp.md](docs/mcp.md)
+Details: [docs/agent.md](docs/agent.md) (agent and stream protocol), [docs/mcp.md](docs/mcp.md)
 (MCP server), [docs/semantic_search.md](docs/semantic_search.md) (embeddings and fallback), [docs/tracing.md](docs/tracing.md)
 (what each answer cost and where its time went).
 
@@ -112,7 +112,7 @@ curl -s http://localhost:8000/mcp \
 | Area | Technology |
 |------|------------|
 | Frontend | Next.js 16 (App Router, Node runtime routes), React 19, TypeScript, Tailwind CSS 4, lucide-react, react-markdown |
-| Agent | `@google/genai` (Gemini function calling), `@modelcontextprotocol/sdk` (`StreamableHTTPClientTransport`), zod |
+| Agent | LangGraph (`@langchain/langgraph`), `@google/genai` (Gemini function calling), `@modelcontextprotocol/sdk` (`StreamableHTTPClientTransport`), zod |
 | Voice | `MediaRecorder` in the browser, Gemini audio understanding for transcription, browser `speechSynthesis` for optional spoken replies |
 | Backend | Python 3.13, FastAPI, official MCP Python SDK (`mcp` 2.x, `MCPServer`), httpx, Pydantic |
 | Search | Gemini `gemini-embedding-001` (768 dims) over plain HTTP, in-memory cosine index, keyword fallback |
@@ -139,7 +139,7 @@ frontend/src/
   app/api/transcribe/      Speech-to-text with Gemini
   app/api/products/        Catalog proxy for the browse panel
   components/              ShoppingAgent, ChatMessage, ToolCallChip, ProductCard
-  lib/                     agent.ts, mcpClient.ts, chatTypes.ts, config.ts, errors.ts, useChat, useRecorder, speech
+  lib/                     agent.ts, agentGraph.ts, agentSteps.ts, mcpClient.ts, chatTypes.ts, config.ts, errors.ts, useChat, useRecorder, speech
 docs/                      agent.md, mcp.md, semantic_search.md, tracing.md
 evals/                     Answer tests: questions, grader and runner (see evals/README.md)
 scripts/test_mcp.js        Smoke test for a running MCP endpoint (no dependencies)
