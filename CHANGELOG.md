@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Answer tests (`evals/`): 40 questions asked through `/api/chat` several times each, graded on the text of the
+  answer, with a pass rate at the end. CI checks the grader and the question list.
+
 ## 2.0.0 — 2026-11-18
 
 A rebuild around the official MCP SDKs, a multi-step agent, and a single AI provider (Gemini).
