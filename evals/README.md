@@ -54,6 +54,7 @@ Answers that "couldn't run" are left out of the pass rate. `rate_limited` there 
 |------|--------|-------|--------|-------------------------|
 | 2026-12-24 | Starting point: 200 products, original agent loop | `gemini-flash-latest` | 134 of 135 (99.3%) | 4.4 s / 17.5 s |
 | 2026-12-24 | Agent moved to LangGraph | `gemini-flash-latest` | 135 of 135 (100%) | 4.3 s / 20.0 s |
+| 2026-12-24 | Time limits and retries | `gemini-flash-latest` | 135 of 135 (100%) | 4.4 s / 15.2 s |
 
 The starting run scored 132 of 135 (97.8%). Two of the three failures were `hoodies-under-40` being too strict: it
 rejected correct answers that also suggested sweatshirts under $40. The table shows the same answers graded with the

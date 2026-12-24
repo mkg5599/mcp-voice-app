@@ -75,6 +75,27 @@ events to the browser through LangGraph's `writer`.
 If the browser disconnects or the user presses stop, the request's `AbortSignal` cancels the in-flight
 Gemini stream and MCP call, and no `error` event is sent.
 
+## When something fails
+
+| What | Time limit | Tried again |
+|------|-----------|-------------|
+| Connecting to the MCP server | 10 s (`TOOL_TIMEOUT_MS`) | Once |
+| A tool call | 10 s (`TOOL_TIMEOUT_MS`) | Once, for timeouts, lost connections and server errors. Not when the tool itself answers with an error |
+| A Gemini call | 20 s without any data (`MODEL_TIMEOUT_MS`) | Once, for timeouts, lost connections and 408/5xx, and only if none of its text has reached the shopper. Not for 429 |
+| The whole answer | 50 s (`TURN_TIMEOUT_MS`), below the route's `maxDuration` of 60 s | No |
+
+- If a tool can't be reached on its second try, Gemini gets the error and answers with tools off, instead of asking the
+  same broken catalog again.
+- If Gemini fails for good, the turn ends with an `error` event. Products found before that stay on screen, and the
+  message says so.
+- Each kind of call is retried in one place only. Gemini calls use LangGraph's `retryPolicy`, and Google's library
+  retries nothing unless `retryOptions` is set. Tool calls use a small retry in `agentSteps.ts`, because a LangGraph
+  retry that runs out fails the whole graph.
+- The backend gives up on an embedding after 4 s (`EMBEDDING_TIMEOUT_S`) and uses keyword search, so a slow embedding
+  doesn't use up the tool's 10 s.
+
+`npm test` in `frontend/` breaks each of these on purpose, with local stand-ins for Gemini and the MCP server.
+
 ## Stream format
 
 Response headers: `content-type: application/x-ndjson; charset=utf-8`, `cache-control: no-cache, no-transform`.
@@ -111,7 +132,10 @@ Example:
 | `rate_limited` | Gemini returned 429 or a quota/rate-limit message (common on the free tier) |
 | `bad_api_key` | The key is invalid or rejected (400 with "API key", 401, 403) |
 | `model_not_found` | The configured model doesn't exist (404). Check `GEMINI_MODEL` |
-| `provider_error` | Gemini 5xx |
+| `provider_error` | Gemini 5xx, or Gemini couldn't be reached |
+| `provider_timeout` | Gemini sent nothing for `MODEL_TIMEOUT_MS`, twice |
+| `answer_cut_off` | The connection to Gemini failed after part of the answer was shown |
+| `timed_out` | The whole answer took longer than `TURN_TIMEOUT_MS` |
 | `empty_answer` | Gemini returned no text, even after being asked again (sent by `runAgent`, not `describeError()`) |
 | `catalog_unreachable` | The MCP server couldn't be reached |
 | `internal_error` | Anything else |

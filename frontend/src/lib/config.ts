@@ -40,4 +40,13 @@ export const config = {
   },
   /** Safety cap on tool-calling rounds per user message. */
   maxAgentSteps: Number(process.env.AGENT_MAX_STEPS ?? 5),
+  /** Time limits in milliseconds. */
+  timeouts: {
+    /** One try of a tool call, or of connecting to the MCP server. */
+    tool: Number(process.env.TOOL_TIMEOUT_MS ?? 10_000),
+    /** How long Gemini may send nothing, at the start of a reply or in the middle of one. */
+    model: Number(process.env.MODEL_TIMEOUT_MS ?? 20_000),
+    /** The whole answer. Below the route's maxDuration (60 s), so the shopper gets a message instead of a dead connection. */
+    turn: Number(process.env.TURN_TIMEOUT_MS ?? 50_000),
+  },
 };

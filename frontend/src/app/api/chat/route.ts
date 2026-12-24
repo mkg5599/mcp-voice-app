@@ -3,7 +3,6 @@ import { z } from "zod";
 import { runAgent } from "../../../lib/agent";
 import { LIMITS, type ChatEvent } from "../../../lib/chatTypes";
 import { config } from "../../../lib/config";
-import { describeError } from "../../../lib/errors";
 import { enforceLimits, parseLimit } from "../../../lib/rateLimit";
 import { flushTraces } from "../../../lib/tracing";
 
@@ -64,12 +63,6 @@ export async function POST(req: Request) {
       const t0 = Date.now();
       try {
         await runAgent(parsed.data.messages, emit, req.signal);
-      } catch (err) {
-        if (!req.signal.aborted) {
-          const { code, message } = describeError(err);
-          console.error(JSON.stringify({ evt: "chat_error", code, detail: String(err).slice(0, 500) }));
-          emit({ type: "error", code, message });
-        }
       } finally {
         console.log(JSON.stringify({ evt: "chat_turn", latency_ms: Date.now() - t0, model: config.chatModel }));
         finished();

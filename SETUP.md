@@ -59,7 +59,7 @@ GEMINI_API_KEY=your-key docker compose up --build
 pytest && ruff check . && mypy .
 
 # frontend/
-npm run lint && npm run typecheck && npm run build
+npm run lint && npm run typecheck && npm run build && npm test
 
 # repo root, with the backend running
 node scripts/test_mcp.js

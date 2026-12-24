@@ -33,6 +33,7 @@ Optional: `GEMINI_MODEL` (default `gemini-flash-latest`), `GEMINI_TRANSCRIBE_MOD
 npm run lint
 npm run typecheck
 npm run build
+npm test                # breaks Gemini and the MCP server on purpose; needs the build
 ```
 
 See the [root README](../README.md) for architecture and deployment, and [docs/agent.md](../docs/agent.md)
