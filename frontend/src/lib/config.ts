@@ -38,6 +38,8 @@ export const config = {
     /** Also record what shoppers write and what the agent answers. */
     messages: process.env.TRACE_MESSAGES === "true",
   },
+  /** Which agent runs: the original "loop", or the LangGraph "graph". Temporary, until the graph replaces the loop. */
+  agentEngine: process.env.AGENT_ENGINE === "graph" ? ("graph" as const) : ("loop" as const),
   /** Safety cap on tool-calling rounds per user message. */
   maxAgentSteps: Number(process.env.AGENT_MAX_STEPS ?? 5),
 };
