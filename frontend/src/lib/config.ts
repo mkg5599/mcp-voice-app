@@ -28,6 +28,16 @@ export const config = {
     transcribePerVisitor: process.env.RATE_LIMIT_TRANSCRIBE ?? "15/600",
     transcribeGlobal: process.env.RATE_LIMIT_TRANSCRIBE_GLOBAL ?? "200/3600",
   },
+  /** Langfuse tracing; off unless both keys are set. */
+  tracing: {
+    publicKey: process.env.LANGFUSE_PUBLIC_KEY || undefined,
+    secretKey: process.env.LANGFUSE_SECRET_KEY || undefined,
+    /** Depends on the region the Langfuse project was created in. */
+    baseUrl: process.env.LANGFUSE_BASE_URL || undefined,
+    environment: process.env.VERCEL_ENV ?? "development",
+    /** Also record what shoppers write and what the agent answers. */
+    messages: process.env.TRACE_MESSAGES === "true",
+  },
   /** Safety cap on tool-calling rounds per user message. */
   maxAgentSteps: Number(process.env.AGENT_MAX_STEPS ?? 5),
 };

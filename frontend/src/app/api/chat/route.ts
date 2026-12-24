@@ -1,9 +1,11 @@
+import { after } from "next/server";
 import { z } from "zod";
 import { runAgent } from "../../../lib/agent";
 import { LIMITS, type ChatEvent } from "../../../lib/chatTypes";
 import { config } from "../../../lib/config";
 import { describeError } from "../../../lib/errors";
 import { enforceLimits, parseLimit } from "../../../lib/rateLimit";
+import { flushTraces } from "../../../lib/tracing";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -46,6 +48,15 @@ export async function POST(req: Request) {
     );
   }
 
+  // Send the trace once the reply is finished: the shopper doesn't wait for it, and Vercel
+  // keeps the function alive until it's done.
+  let finished = () => {};
+  const turn = new Promise<void>((resolve) => (finished = resolve));
+  after(async () => {
+    await turn;
+    await flushTraces();
+  });
+
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -61,6 +72,7 @@ export async function POST(req: Request) {
         }
       } finally {
         console.log(JSON.stringify({ evt: "chat_turn", latency_ms: Date.now() - t0, model: config.chatModel }));
+        finished();
         controller.close();
       }
     },

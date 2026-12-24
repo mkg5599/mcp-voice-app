@@ -6,10 +6,13 @@
 
 - Answer tests (`evals/`): 45 questions asked through `/api/chat` several times each, graded on the text of the
   answer, with a pass rate at the end. CI checks the grader and the question list.
+- Tracing with Langfuse (OpenTelemetry): every chat message records its model calls and tool calls, with times, tokens
+  and errors. Off unless Langfuse keys are set. Shoppers' messages are left out unless `TRACE_MESSAGES=true`.
 
 ### Changed
 
 - The catalog grew from 15 to 200 products. The original 15 are unchanged.
+- The frontend needs Node.js 22 or later (was 20.9), which Langfuse's library requires.
 
 ### Fixed
 

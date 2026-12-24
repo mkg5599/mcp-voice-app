@@ -62,7 +62,8 @@ What happens when you ask something:
    UI shows tool-call chips (tool name, arguments, result count) and product cards while the reply streams in.
 
 Details: [docs/agent.md](docs/agent.md) (agent loop and stream protocol), [docs/mcp.md](docs/mcp.md)
-(MCP server), [docs/semantic_search.md](docs/semantic_search.md) (embeddings and fallback).
+(MCP server), [docs/semantic_search.md](docs/semantic_search.md) (embeddings and fallback), [docs/tracing.md](docs/tracing.md)
+(what each answer cost and where its time went).
 
 ## MCP server
 
@@ -139,7 +140,7 @@ frontend/src/
   app/api/products/        Catalog proxy for the browse panel
   components/              ShoppingAgent, ChatMessage, ToolCallChip, ProductCard
   lib/                     agent.ts, mcpClient.ts, chatTypes.ts, config.ts, errors.ts, useChat, useRecorder, speech
-docs/                      agent.md, mcp.md, semantic_search.md
+docs/                      agent.md, mcp.md, semantic_search.md, tracing.md
 evals/                     Answer tests: questions, grader and runner (see evals/README.md)
 scripts/test_mcp.js        Smoke test for a running MCP endpoint (no dependencies)
 ```
@@ -162,6 +163,9 @@ Both packages ship a `.env.example` to copy.
 | `RATE_LIMIT_CHAT_GLOBAL` | `300/3600` | Chat messages site-wide per server instance |
 | `RATE_LIMIT_TRANSCRIBE` | `15/600` | Voice transcriptions per visitor IP per window |
 | `RATE_LIMIT_TRANSCRIBE_GLOBAL` | `200/3600` | Voice transcriptions site-wide per server instance |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | unset | Turn on [tracing](docs/tracing.md) |
+| `LANGFUSE_BASE_URL` | `https://cloud.langfuse.com` | Your Langfuse region, e.g. `https://us.cloud.langfuse.com` |
+| `TRACE_MESSAGES` | `false` | `true` also records shoppers' messages and the answers in traces |
 | `GEMINI_BASE_URL` | unset | Optional Gemini API base URL override (a proxy, or a local mock) |
 
 **Backend** (`backend/.env`, or the Vercel project settings):
@@ -183,7 +187,7 @@ Model names are all configurable, so when a provider retires a model you change 
 
 ## Local development
 
-Prerequisites: Python 3.13, Node.js 20.9 or later, and a Gemini API key.
+Prerequisites: Python 3.13, Node.js 22 or later, and a Gemini API key.
 
 ```bash
 # Backend: http://localhost:8000 (MCP at /mcp, Swagger at /docs)
