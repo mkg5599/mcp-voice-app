@@ -6,7 +6,7 @@
   {"id": "under-20", "ask": "What can I get for under $20?", "within": {"max_price": 20}, "prices": true},
   {"id": "jackets-over-100", "ask": "Which jackets cost more than $100?", "within": {"tags": ["jacket"], "min_price": 100}},
   {"id": "blue-under-32", "ask": "Anything blue for less than $32?", "within": {"colors": ["blue"], "max_price": 32}},
-  {"id": "hoodies-under-40", "ask": "Hoodies under $40", "all": [1], "only": true},
+  {"id": "hoodies-under-40", "ask": "Hoodies under $40", "all": [1], "within": {"max_price": 40}},
   {"id": "waterproof-boots", "ask": "Waterproof boots under $140", "within": {"tags": ["boots"], "max_price": 140}, "some": {"tags": ["waterproof"]}},
   {"id": "black-jacket-under-90", "ask": "A black jacket under $90", "within": {"colors": ["black"], "tags": ["jacket"], "max_price": 90}},
   {"id": "cheapest", "ask": "What's the cheapest thing you sell?", "all": [11], "says": "7\\.50?\\b"},
