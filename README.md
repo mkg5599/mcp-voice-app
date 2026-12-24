@@ -244,7 +244,7 @@ The site is public and every chat turn spends Gemini credits, so:
 
 - `/api/chat` and `/api/transcribe` limit requests per visitor IP and site-wide (friendly 429 with `Retry-After`).
 - The backend caches query embeddings and caps new ones per hour, falling back to free keyword search over the cap.
-- Each chat turn is bounded: at most `AGENT_MAX_STEPS` model calls, 30 history turns, 4,000 characters per message.
+- Each chat turn is bounded: at most `AGENT_MAX_STEPS` model calls (plus one retry if the reply is empty), 30 history turns, 4,000 characters per message.
 
 Limits are kept in memory per server instance (no extra services). That's enough to stop casual abuse; for strict
 global limits, back `frontend/src/lib/rateLimit.ts` with a shared store such as Upstash Redis. Also set a budget

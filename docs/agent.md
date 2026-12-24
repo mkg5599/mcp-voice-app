@@ -50,7 +50,10 @@ tools again.
 7. **Repeat** from step 4 until the model replies without calling a tool. The loop runs at most
    `AGENT_MAX_STEPS` model calls (default 5). On the last allowed step the mode switches to `NONE`, so the
    model has to answer with what it already has.
-8. **Finish** with a `done` event.
+8. **Never end blank.** If a model call returns neither text nor a tool call (mostly on the last step), the
+   agent logs `empty_model_turn` with Gemini's finish reason and makes one extra call that asks for the
+   answer. If that is empty too, the turn ends with an `empty_answer` error.
+9. **Finish** with a `done` event.
 
 If the browser disconnects or the user presses stop, the request's `AbortSignal` cancels the in-flight
 Gemini stream and MCP call, and no `error` event is sent.
@@ -92,6 +95,7 @@ Example:
 | `bad_api_key` | The key is invalid or rejected (400 with "API key", 401, 403) |
 | `model_not_found` | The configured model doesn't exist (404). Check `GEMINI_MODEL` |
 | `provider_error` | Gemini 5xx |
+| `empty_answer` | Gemini returned no text, even after being asked again (sent by `runAgent`, not `describeError()`) |
 | `catalog_unreachable` | The MCP server couldn't be reached |
 | `internal_error` | Anything else |
 

@@ -37,7 +37,7 @@ similarity, which is plenty for a catalog of this size.
 The index is built lazily by `ensure_index()`, not at startup, so cold starts stay fast and the backend
 boots without a key:
 
-1. The first semantic search in a process embeds the whole catalog in one batch call.
+1. The first semantic search in a process embeds the whole catalog, in batches of up to 100 products.
 2. An `asyncio.Lock` with a second check inside it makes concurrent first requests share a single build.
 3. Later searches in the same warm process only embed the query (one API call per search).
 4. If the build fails, the error is recorded and the search falls back to keywords. The next semantic
@@ -49,7 +49,7 @@ boots without a key:
 "semantic_search": {
   "embedding_model": "gemini-embedding-001",
   "api_key_configured": true,
-  "index_size": 15,
+  "index_size": 200,
   "last_error": null
 }
 ```

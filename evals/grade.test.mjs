@@ -26,6 +26,12 @@ test("within accepts any matching product and rejects the rest", () => {
   fails(c, "We have a few things.", /named none/);
 });
 
+test("some needs one matching product and allows others", () => {
+  const c = { ask: "For a runner", some: { tags: ["running"] } };
+  passes(c, "The Crimson Running Cap, maybe with the Charcoal Beanie.");
+  fails(c, "The Charcoal Beanie.", /named 9/);
+});
+
 test("matches combines filters with AND and ignores case", () => {
   const hoodie = catalog.find((p) => p.id === 1);
   assert.ok(matches(hoodie, { colors: ["Black", "red"], city: "portland", max_price: 39.9 }));
@@ -49,6 +55,11 @@ test("an empty answer always fails", () => {
   fails({ ask: "Hi", never: "x" }, " \n", /empty/);
 });
 
+test("no product name contains another, so named products are unambiguous", () => {
+  const names = catalog.map((p) => p.name.toLowerCase());
+  for (const a of names) assert.equal(names.filter((b) => b.includes(a)).length, 1, a);
+});
+
 test("every question is well formed and can be answered from the catalog", () => {
   const ids = new Set(catalog.map((p) => p.id));
   assert.equal(new Set(cases.map((c) => c.id)).size, cases.length, "ids must be unique");
@@ -58,7 +69,9 @@ test("every question is well formed and can be answered from the catalog", () =>
     assert.ok(c.ask && CHECKS.some((k) => c[k]), `${c.id}: needs a question and a check`);
     assert.ok(!c.only || c.all, `${c.id}: "only" needs "all"`);
     for (const id of [...(c.all ?? []), ...(c.any ?? [])]) assert.ok(ids.has(id), `${c.id}: no product ${id}`);
-    if (c.within) assert.ok(catalog.some((p) => matches(p, c.within)), `${c.id}: nothing matches "within"`);
+    for (const filters of [c.within, c.some]) {
+      if (filters) assert.ok(catalog.some((p) => matches(p, filters)), `${c.id}: nothing in the catalog matches`);
+    }
     for (const pattern of [c.says, c.never]) if (pattern) new RegExp(pattern, "i");
   }
 });
