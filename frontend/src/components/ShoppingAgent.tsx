@@ -33,6 +33,7 @@ export function ShoppingAgent() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const voiceRef = useRef(voiceReplies);
+  const recordingRef = useRef(false);
   const isClient = useIsClient();
 
   useEffect(() => {
@@ -52,6 +53,8 @@ export function ShoppingAgent() {
       showRun(run);
     },
     onTurnComplete: (m) => {
+      // Never talk over an open mic: the reply would end up in the recording.
+      if (recordingRef.current) return;
       if (voiceRef.current && m.status === "done" && m.content) speak(m.content);
     },
   });
@@ -59,6 +62,7 @@ export function ShoppingAgent() {
   const recorder = useRecorder(
     (text) => {
       setNotice(null);
+      stopSpeaking();
       turnHasListRef.current = false;
       void send(text);
     },
@@ -89,6 +93,12 @@ export function ShoppingAgent() {
     void send(text);
   };
 
+  const startRecording = () => {
+    // Silence the reply now, so it has stopped before the mic opens.
+    stopSpeaking();
+    void recorder.start();
+  };
+
   const newChat = () => {
     reset();
     setResults(null);
@@ -100,6 +110,12 @@ export function ShoppingAgent() {
   const shown = results ?? (catalog ? { title: "All products", products: catalog } : null);
   const recording = recorder.state === "recording";
   const transcribing = recorder.state === "transcribing";
+
+  useEffect(() => {
+    recordingRef.current = recording;
+    // A reply can start while the browser is still asking for mic permission.
+    if (recording) stopSpeaking();
+  }, [recording]);
 
   return (
     <div className="mx-auto grid h-[calc(100dvh-3.5rem)] max-w-7xl grid-cols-1 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
@@ -166,7 +182,7 @@ export function ShoppingAgent() {
             {recorder.supported && (
               <button
                 type="button"
-                onClick={recording ? recorder.stop : recorder.start}
+                onClick={recording ? recorder.stop : startRecording}
                 disabled={busy || transcribing}
                 aria-label={recording ? "Stop recording" : "Speak your request"}
                 title={recording ? "Stop recording" : "Speak your request"}
