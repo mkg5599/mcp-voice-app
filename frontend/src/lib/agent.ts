@@ -178,6 +178,9 @@ async function callModel(opts: {
         }
       }
     }
+    if (turn.calls.length === 0 && !turn.text.trim()) {
+      span.update({ level: "WARNING", statusMessage: "empty reply" });
+    }
     span.update({
       output: content(turn.parts),
       metadata: { finish_reason: turn.finishReason, tools_requested: turn.calls.map((c) => c.name) },
