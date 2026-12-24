@@ -6,7 +6,7 @@ deployment notes.
 ## Prerequisites
 
 - Python 3.13
-- Node.js 20.9 or later
+- Node.js 22 or later
 - A Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey). The free tier is enough.
 
 ## 1. Backend (MCP server + REST API)

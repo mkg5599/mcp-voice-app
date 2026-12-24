@@ -20,4 +20,8 @@ services:
     environment:
       - GEMINI_API_KEY=${GEMINI_API_KEY}
       - BACKEND_INTERNAL_URL=http://backend:8000
+      - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY:-}
+      - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY:-}
+      - LANGFUSE_BASE_URL=${LANGFUSE_BASE_URL:-}
+      - TRACE_MESSAGES=${TRACE_MESSAGES:-}
     restart: unless-stopped
