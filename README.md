@@ -140,6 +140,7 @@ frontend/src/
   components/              ShoppingAgent, ChatMessage, ToolCallChip, ProductCard
   lib/                     agent.ts, mcpClient.ts, chatTypes.ts, config.ts, errors.ts, useChat, useRecorder, speech
 docs/                      agent.md, mcp.md, semantic_search.md
+evals/                     Answer tests: questions, grader and runner (see evals/README.md)
 scripts/test_mcp.js        Smoke test for a running MCP endpoint (no dependencies)
 ```
 
@@ -230,6 +231,9 @@ npm run build
 # against a running backend (defaults to http://localhost:8000)
 BACKEND_URL=https://<your-backend>.vercel.app node scripts/test_mcp.js
 ```
+
+To measure how often the agent answers correctly, run the answer tests against the running app:
+`node evals/run.mjs`. See [evals/README.md](evals/README.md).
 
 The backend tests never call Gemini: `conftest.py` removes `GEMINI_API_KEY`, and the ranking tests use a
 deterministic fake embedder.
